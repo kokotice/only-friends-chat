@@ -391,7 +391,16 @@ const ReelSlide = memo(function ReelSlide({
       className="relative h-full w-full shrink-0 snap-start snap-always"
     >
       <div className="absolute inset-0 flex items-center justify-center bg-black" onClick={() => setPaused((p) => !p)}>
-        {signed && !error ? (
+        {ytId ? (
+          <iframe
+            key={`${ytId}-${active ? "on" : "off"}-${muted ? "m" : "s"}`}
+            src={`https://www.youtube-nocookie.com/embed/${ytId}?autoplay=${active && !paused ? 1 : 0}&mute=${muted ? 1 : 0}&loop=1&playlist=${ytId}&controls=0&modestbranding=1&rel=0&playsinline=1`}
+            title={post.caption ?? "YouTube video"}
+            allow="autoplay; encrypted-media; picture-in-picture"
+            allowFullScreen
+            className="h-full w-full border-0"
+          />
+        ) : signed && !error ? (
           <video
             ref={videoRef}
             src={signed}
