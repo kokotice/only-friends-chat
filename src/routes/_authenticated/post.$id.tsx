@@ -151,7 +151,15 @@ function PostPage() {
             )}
           </div>
           <div className="relative bg-black aspect-[9/16] max-h-[70vh]">
-            {signed ? (
+            {post.video_url.startsWith("yt:") ? (
+              <iframe
+                src={`https://www.youtube-nocookie.com/embed/${post.video_url.slice(3)}?playsinline=1&modestbranding=1&rel=0`}
+                title={post.caption ?? "YouTube video"}
+                allow="autoplay; encrypted-media; picture-in-picture"
+                allowFullScreen
+                className="h-full w-full border-0"
+              />
+            ) : signed ? (
               <video ref={videoRef} src={signed} controls preload="metadata" onPlay={onPlay}
                 className="h-full w-full object-contain" playsInline />
             ) : (
