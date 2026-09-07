@@ -232,7 +232,7 @@ function FeedPage() {
             onOpenComments={openComments}
             patchPost={patchPost}
             patchAuthor={patchAuthor}
-            unlocked={unlockedIds.has(p.id)}
+            unlocked={p.video_url.startsWith("yt:") || unlockedIds.has(p.id)}
             onWatch={onWatch}
             payError={payErrors[p.id]}
           />
@@ -284,6 +284,8 @@ const ReelSlide = memo(function ReelSlide({
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState(false);
+  // OnlyFriend's bot posts are stored as `yt:<videoId>` and play in YouTube's own player.
+  const ytId = post.video_url.startsWith("yt:") ? post.video_url.slice(3) : null;
   const signed = src ?? null;
   const payingRef = useRef(false);
   const retriesRef = useRef(0);
