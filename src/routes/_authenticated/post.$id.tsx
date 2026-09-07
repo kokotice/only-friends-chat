@@ -57,7 +57,7 @@ function PostPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
-    if (!post) return;
+    if (!post || post.video_url.startsWith("yt:")) return;
     supabase.storage.from("posts").createSignedUrl(post.video_url, 3600).then(({ data }) => {
       if (data) setSigned(data.signedUrl);
     });
