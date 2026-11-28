@@ -39,7 +39,7 @@ function AuthPage() {
       if (mode === "signup") {
         const cleanUser = username.toLowerCase().replace(/[^a-z0-9_]/g, "");
         if (cleanUser.length < 3) throw new Error("Username must be at least 3 characters (letters, numbers, _)");
-        const { error } = await supabase.auth.signUp({
+        const { data: su, error } = await supabase.auth.signUp({
           email, password,
           options: {
             emailRedirectTo: window.location.origin,
@@ -47,7 +47,12 @@ function AuthPage() {
           },
         });
         if (error) throw error;
-        toast.success("Account created! You start with 5,000 💖. Check your email if confirmation is required.");
+        if (!su.session) {
+          toast.success("Account created! Open the link we emailed you to confirm it, then sign in here.", { duration: 10000 });
+          setMode("signin");
+          return;
+        }
+        toast.success("Account created! You start with 5,000 💖.");
         navigate({ to: "/feed" });
         return;
       } else {
