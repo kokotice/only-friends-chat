@@ -14,6 +14,10 @@ export const Route = createFileRoute("/_authenticated/feed")({
 
 const PAGE_SIZE = 8;
 
+// Kept across visits to the feed so you come back to the same video and order.
+let feedSeed = "";
+let savedIndex = 0;
+
 type Post = {
   id: string; author_id: string; video_url: string; caption: string | null;
   view_count: number; created_at: string;
@@ -34,17 +38,24 @@ function FeedPage() {
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useInfiniteQuery({
     queryKey: ["feed"],
-    initialPageParam: 0,
+    initialPageParam: [] as string[],
     queryFn: async ({ pageParam }) => {
-      const offset = (pageParam as number) * PAGE_SIZE;
-      const { data, error } = await supabase.rpc("feed_ranked", { _limit: PAGE_SIZE, _offset: offset });
+      if (!feedSeed) feedSeed = Math.random().toString(36).slice(2);
+      // Exclude everything already loaded so a video never shows up twice.
+      const { data, error } = await supabase.rpc("feed_for_you", { _limit: PAGE_SIZE, _exclude: pageParam, _seed: feedSeed });
       if (error) throw error;
       return (data ?? []) as unknown as Post[];
     },
-    getNextPageParam: (last, all) => (last.length < PAGE_SIZE ? undefined : all.length),
+    getNextPageParam: (last, all) => (last.length < PAGE_SIZE ? undefined : all.flat().map((p) => p.id)),
+    staleTime: Infinity,
+    gcTime: 60 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 
-  const posts = useMemo(() => data?.pages.flat() ?? [], [data]);
+  const posts = useMemo(() => {
+    const seen = new Set<string>();
+    return (data?.pages.flat() ?? []).filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)));
+  }, [data]);
 
   // Watch fee: 50 💖 the first time you see a post, free forever afterwards.
   const [unlockedIds, setUnlockedIds] = useState<Set<string>>(new Set());
@@ -91,7 +102,16 @@ function FeedPage() {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const [muted, setMuted] = useState(true);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(savedIndex);
+  useEffect(() => { savedIndex = index; }, [index]);
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (restoredRef.current || !el || posts.length === 0) return;
+    restoredRef.current = true;
+    const target = Math.min(savedIndex, posts.length - 1);
+    if (target > 0) el.scrollTop = target * el.clientHeight;
+  }, [posts.length]);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
 
   // Patch posts in the cache instead of refetching the whole ranked feed —
@@ -166,7 +186,7 @@ function FeedPage() {
   useEffect(() => {
     if (posts.length === 0) return;
     // `yt:<id>` posts are YouTube embeds from the OnlyFriend bot — nothing to sign.
-    const window = posts.slice(Math.max(0, index - 2), index + 8).map((p) => p.video_url);
+    const window = posts.slice(Math.max(0, index - 1), index + 5).map((p) => p.video_url);
     const missing = [...new Set(window.filter((u) => u && !u.startsWith("yt:") && !requested.current.has(u)))];
 
     if (missing.length === 0) return;
@@ -215,10 +235,13 @@ function FeedPage() {
             </div>
           </div>
         ) : posts.map((p, i) => (
-          <ReelSlide
+          <section
             key={p.id}
-            idx={i}
-            registerSlide={registerSlide}
+            ref={(el) => registerSlide(i, el)}
+            data-idx={i}
+            className="relative h-full w-full shrink-0 snap-start snap-always"
+          >
+          {Math.abs(i - index) <= 2 && <ReelSlide
             post={p}
             src={urls[p.video_url]}
             meId={me?.id}
@@ -235,7 +258,8 @@ function FeedPage() {
             unlocked={p.video_url.startsWith("yt:") || unlockedIds.has(p.id)}
             onWatch={onWatch}
             payError={payErrors[p.id]}
-          />
+          />}
+          </section>
 
         ))}
 
@@ -271,14 +295,13 @@ function FeedPage() {
 
 const ReelSlide = memo(function ReelSlide({
   post, src, meId, muted, onToggleMute, active, near, isLast, onEnded, onOpenComments, patchPost, patchAuthor,
-  idx, registerSlide, onResign, unlocked, onWatch, payError,
+  onResign, unlocked, onWatch, payError,
 }: {
   post: Post; src?: string; meId?: string; muted: boolean; onToggleMute: () => void;
   active: boolean; near: boolean; isLast: boolean; onEnded: () => void;
   onOpenComments: (id: string) => void;
   patchPost: (id: string, patch: (p: Post) => Post) => void;
   patchAuthor: (authorId: string, patch: (p: Post) => Post) => void;
-  idx: number; registerSlide: (i: number, el: HTMLElement | null) => void;
   onResign: (path: string) => void;
   unlocked: boolean; onWatch: (id: string) => Promise<void>; payError?: string;
 }) {
@@ -327,17 +350,17 @@ const ReelSlide = memo(function ReelSlide({
     if (active && !paused && unlocked) {
       // Guard the async play(): if the slide scrolled away before the promise
       // settled, pause immediately so two videos never play (and overlap) at once.
+      v.muted = muted;
       v.play().then(
-        () => { if (cancelled) { v.pause(); v.muted = true; } },
+        () => { if (cancelled) v.pause(); },
         () => {},
       );
     } else {
       v.pause();
-      v.muted = true;
       if (!active) { try { v.currentTime = 0; } catch { /* noop */ } }
     }
     return () => { cancelled = true; };
-  }, [active, paused, signed, unlocked]);
+  }, [active, paused, signed, unlocked, muted]);
 
   // Charge the 50 💖 watch fee once per post — after that it's unlocked forever.
   useEffect(() => {
@@ -385,13 +408,11 @@ const ReelSlide = memo(function ReelSlide({
   }
 
   return (
-    <section
-      ref={(el) => registerSlide(idx, el)}
-      data-idx={idx}
-      className="relative h-full w-full shrink-0 snap-start snap-always"
-    >
+    <div className="absolute inset-0">
       <div className="absolute inset-0 flex items-center justify-center bg-black" onClick={() => setPaused((p) => !p)}>
-        {ytId ? (
+        {ytId && !active ? (
+          <img src={`https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`} alt="" loading="lazy" className="h-full w-full object-contain" />
+        ) : ytId ? (
           <iframe
             key={`${ytId}-${active ? "on" : "off"}-${muted ? "m" : "s"}`}
             src={`https://www.youtube-nocookie.com/embed/${ytId}?autoplay=${active && !paused ? 1 : 0}&mute=${muted ? 1 : 0}&loop=1&playlist=${ytId}&controls=0&modestbranding=1&rel=0&playsinline=1`}
@@ -408,7 +429,7 @@ const ReelSlide = memo(function ReelSlide({
             muted={muted || !active || !unlocked}
 
             playsInline
-            preload={active || near ? "auto" : "metadata"}
+            preload={active ? "auto" : near ? "metadata" : "none"}
             // eslint-disable-next-line react/no-unknown-property
             disablePictureInPicture
             onEnded={() => { if (isLast) onEnded(); }}
@@ -537,7 +558,7 @@ const ReelSlide = memo(function ReelSlide({
           onClose={() => setSharing(false)}
         />
       )}
-    </section>
+    </div>
   );
 });
 

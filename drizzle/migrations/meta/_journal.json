@@ -15,6 +15,13 @@
       "when": 1788608355567,
       "tag": "0001_onlyfriend_bot",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795864107595,
+      "tag": "0002_feed_v2_streak_referrals",
+      "breakpoints": true
     }
   ]
 }

@@ -412,6 +412,7 @@ export type Database = {
           boost_until: string | null
           casino_unlocked: boolean
           created_at: string
+          daily_streak: number
           discord_joined_at: string | null
           display_name: string | null
           gen_claimed_at: string | null
@@ -420,6 +421,7 @@ export type Database = {
           last_bet_at: string | null
           last_daily_at: string | null
           max_upload_mb: number
+          referred_by: string | null
           sparks: number
           steps_total: number
           username: string
@@ -433,6 +435,7 @@ export type Database = {
           boost_until?: string | null
           casino_unlocked?: boolean
           created_at?: string
+          daily_streak?: number
           discord_joined_at?: string | null
           display_name?: string | null
           gen_claimed_at?: string | null
@@ -441,6 +444,7 @@ export type Database = {
           last_bet_at?: string | null
           last_daily_at?: string | null
           max_upload_mb?: number
+          referred_by?: string | null
           sparks?: number
           steps_total?: number
           username: string
@@ -454,6 +458,7 @@ export type Database = {
           boost_until?: string | null
           casino_unlocked?: boolean
           created_at?: string
+          daily_streak?: number
           discord_joined_at?: string | null
           display_name?: string | null
           gen_claimed_at?: string | null
@@ -462,6 +467,7 @@ export type Database = {
           last_bet_at?: string | null
           last_daily_at?: string | null
           max_upload_mb?: number
+          referred_by?: string | null
           sparks?: number
           steps_total?: number
           username?: string
@@ -712,12 +718,32 @@ export type Database = {
       claim_daily: { Args: never; Returns: number }
       claim_discord_gift: { Args: never; Returns: Json }
       claim_generator: { Args: never; Returns: number }
+      claim_referral: { Args: { _username: string }; Returns: number }
       create_group: { Args: { _name: string }; Returns: string }
       create_post: {
         Args: { _bytes: number; _caption: string; _video_url: string }
         Returns: string
       }
       equip_theme: { Args: { _key: string }; Returns: string }
+      feed_for_you: {
+        Args: { _exclude?: string[]; _limit?: number; _seed?: string }
+        Returns: {
+          author_id: string
+          avatar_url: string
+          caption: string
+          comment_count: number
+          created_at: string
+          display_name: string
+          id: string
+          like_count: number
+          liked_by_me: boolean
+          share_count: number
+          subscribed: boolean
+          username: string
+          video_url: string
+          view_count: number
+        }[]
+      }
       feed_ranked: {
         Args: { _limit?: number; _offset?: number }
         Returns: {
@@ -776,6 +802,7 @@ export type Database = {
           boost_until: string | null
           casino_unlocked: boolean
           created_at: string
+          daily_streak: number
           discord_joined_at: string | null
           display_name: string | null
           gen_claimed_at: string | null
@@ -784,6 +811,7 @@ export type Database = {
           last_bet_at: string | null
           last_daily_at: string | null
           max_upload_mb: number
+          referred_by: string | null
           sparks: number
           steps_total: number
           username: string

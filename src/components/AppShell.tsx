@@ -56,6 +56,16 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const { data: themes } = useQuery({ queryKey: ["themes"], queryFn: getThemes, staleTime: Infinity });
 
 
+  // Redeem a friend's invite link once, right after signing up.
+  useEffect(() => {
+    const ref = localStorage.getItem("of-ref");
+    if (!ref || !profile) return;
+    localStorage.removeItem("of-ref");
+    supabase.rpc("claim_referral", { _username: ref }).then(({ error }) => {
+      if (!error) { toast.success(`Invite from @${ref} redeemed: +500 💖`); }
+    });
+  }, [profile]);
+
   // Apply the equipped theme's tokens to the document.
   const activeKey = profile?.active_theme;
   useEffect(() => {

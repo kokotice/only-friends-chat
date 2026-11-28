@@ -19,6 +19,9 @@ function WalletPage() {
   const [busy, setBusy] = useState(false);
 
   const boostActive = me?.boost_until && new Date(me.boost_until) > new Date();
+  const streakAlive = !!me?.last_daily_at && new Date(me.last_daily_at).getTime() > Date.now() - 48 * 3600 * 1000;
+  const nextStreak = streakAlive ? (me?.daily_streak ?? 0) + 1 : 1;
+  const inviteLink = me ? `${typeof window !== "undefined" ? window.location.origin : ""}/auth?mode=signup&ref=${me.username}` : "";
   const dailyReady = !me?.last_daily_at || new Date(me.last_daily_at).getTime() < Date.now() - 20 * 3600 * 1000;
 
   async function claimDaily() {
@@ -26,7 +29,7 @@ function WalletPage() {
     const { data, error } = await supabase.rpc("claim_daily");
     setBusy(false);
     if (error) return toast.error(error.message);
-    toast.success(`+50 💖 (balance: ${data})`);
+    toast.success(`Daily claimed! Balance: ${data} 💖`);
     qc.invalidateQueries();
   }
 
@@ -77,7 +80,7 @@ function WalletPage() {
             <Gift className="h-6 w-6 text-primary shrink-0" />
             <div className="min-w-0">
               <div className="font-semibold">Daily bonus</div>
-              <div className="text-xs text-muted-foreground">{dailyReady ? "+50 💖 available" : "Come back later"}</div>
+              <div className="text-xs text-muted-foreground">{dailyReady ? `+${50 * Math.min(7, nextStreak)} 💖 · day ${nextStreak} streak` : `🔥 ${me?.daily_streak ?? 0}-day streak · come back later`}</div>
             </div>
           </button>
           <Link to="/casino" className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 hover:border-primary">
@@ -99,6 +102,15 @@ function WalletPage() {
             <div className="min-w-0 text-xs text-muted-foreground">
               Earn: <b className="text-foreground">+5</b> per like received, <b className="text-foreground">+1</b> per view, <b className="text-foreground">+50</b> daily.
             </div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-primary/40 bg-card p-4 space-y-3">
+          <div className="font-semibold">Invite friends · +500 💖 each</div>
+          <div className="text-xs text-muted-foreground">You and your friend both get 500 Sparks when they sign up with your link.</div>
+          <div className="flex gap-2">
+            <input readOnly value={inviteLink} className="flex-1 min-w-0 rounded-lg border border-border bg-input px-3 py-2 text-xs" />
+            <button onClick={() => { navigator.clipboard.writeText(inviteLink); toast.success("Invite link copied"); }} className="shrink-0 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Copy</button>
           </div>
         </div>
 
@@ -164,6 +176,7 @@ function WalletPage() {
 function prettyKind(k: string) {
   const map: Record<string, string> = {
     daily: "Daily bonus",
+    invite_reward: "Invite reward",
     coinflip_bet: "Coinflip wager",
     coinflip_win: "Coinflip win",
     slots_bet: "Slots wager",

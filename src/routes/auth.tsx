@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import logo from "@/assets/logo.png";
 
-const search = z.object({ mode: z.enum(["signin", "signup"]).optional() });
+const search = z.object({ mode: z.enum(["signin", "signup"]).optional(), ref: z.string().optional() });
 
 export const Route = createFileRoute("/auth")({
   validateSearch: search,
@@ -15,7 +15,8 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
-  const { mode: initialMode } = Route.useSearch();
+  const { mode: initialMode, ref } = Route.useSearch();
+  useEffect(() => { if (ref) localStorage.setItem("of-ref", ref); }, [ref]);
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">(initialMode ?? "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -46,7 +47,9 @@ function AuthPage() {
           },
         });
         if (error) throw error;
-        toast.success("Account created! Check your email if confirmation is required.");
+        toast.success("Account created! You start with 5,000 💖. Check your email if confirmation is required.");
+        navigate({ to: "/feed" });
+        return;
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
